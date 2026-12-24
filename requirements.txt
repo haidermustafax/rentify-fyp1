@@ -2,8 +2,11 @@ fastapi
 uvicorn
 pymysql
 python-dotenv
+email-validator
 passlib[bcrypt]
 bcrypt==4.0.1
 pyjwt
 jinja2
 python-multipart
+pytest
+httpx2

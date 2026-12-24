@@ -25,8 +25,7 @@ CREATE TABLE IF NOT EXISTS categories (
 INSERT IGNORE INTO categories (id, name, slug) VALUES
 (1, 'Home & Furniture', 'furniture'),
 (2, 'Electronics', 'electronics'),
-(3, 'Car Rentals', 'cars'),
-(4, 'Event Venues & Equipment', 'events');
+(3, 'Car Rentals', 'cars');
 
 CREATE TABLE IF NOT EXISTS listings (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -58,9 +57,15 @@ FROM (
     UNION ALL SELECT 3, 'Toyota Corolla Grandi 2023',
            'Automatic transmission, self-drive, full options, pristine condition.',
            18000.00, 40000.00, 'Clifton', '/static/images/cars/Toyota_Grande_2025.jpg'
-    UNION ALL SELECT 4, 'Professional Stage Lighting Set',
-           'Includes 4 PAR LED lights, stand, and DMX controller for indoor/outdoor events.',
-           11000.00, 25000.00, 'PECHS', '/static/images/furniture/lights.jpeg'
+    UNION ALL SELECT 3, 'Toyota Fortuner 2022',
+           '2022 Toyota Fortuner SUV for family, city, and longer-distance travel. Indicative Karachi daily rate; confirm driver, fuel, mileage, and trip terms before booking.',
+           20000.00, 50000.00, 'Karachi', '/static/images/cars/Fortuner_2022.jpeg'
+    UNION ALL SELECT 3, 'Toyota Land Cruiser ZX 2024',
+           '2024 Toyota Land Cruiser ZX premium SUV for family, executive, and long-distance travel. Indicative Karachi daily rate; confirm driver, fuel, mileage, and trip terms before booking.',
+           35000.00, 100000.00, 'Karachi', '/static/images/cars/Land_Cruiser_Zx_2024.png'
+    UNION ALL SELECT 3, 'Toyota Prado TX 2021',
+           '2021 Toyota Prado TX SUV for family, city, and longer-distance travel. Indicative Karachi daily rate; confirm driver, fuel, mileage, and trip terms before booking.',
+           20000.00, 50000.00, 'Karachi', '/static/images/cars/Prado tx 2021.jpeg'
     UNION ALL SELECT 1, 'Sofa Lounge Set',
            'Stylish sofa set for modern living rooms and short-term staging.',
            2600.00, 8000.00, 'Gulshan', '/static/images/furniture/sofa.jpeg'
@@ -73,15 +78,12 @@ FROM (
     UNION ALL SELECT 2, 'Air Conditioner Unit',
            'Powerful cooling solution for homes, events and offices.',
            2800.00, 12000.00, 'Nazimabad', '/static/images/electronics/airconditioner.jpeg'
-    UNION ALL SELECT 4, 'Wedding LED Booth',
-           'Premium backdrop setup for events and launches.',
-           9000.00, 22000.00, 'Karachi Expo', '/static/images/furniture/lights.jpeg'
-    UNION ALL SELECT 1, 'Modern Dining Set',
-           'Contemporary and durable dining furniture for rental spaces.',
-           2200.00, 7500.00, 'Garden East', '/static/images/furniture/4seatertable.jpeg'
     UNION ALL SELECT 3, 'Audi A3',
            'Compact luxury sedan with excellent city drive experience.',
            17000.00, 45000.00, 'Sea View', '/static/images/cars/audi_a3.png'
+    UNION ALL SELECT 1, 'Modern Dining Set',
+           'Contemporary and durable dining furniture for rental spaces.',
+           2200.00, 7500.00, 'Garden East', '/static/images/furniture/4seatertable.jpeg'
     UNION ALL SELECT 2, 'Xbox Series X',
            'Gaming console package for entertainment and events.',
            4000.00, 11000.00, 'DHA', '/static/images/electronics/xboxseriesx.jpeg'
@@ -91,9 +93,6 @@ FROM (
     UNION ALL SELECT 2, 'Smart Television',
            'Large smart TV with streaming support and cinematic display.',
            3100.00, 10000.00, 'North Karachi', '/static/images/electronics/television.jpeg'
-    UNION ALL SELECT 4, 'Party Tent Package',
-           'Premium tent setup for weddings and family functions.',
-           12500.00, 27000.00, 'Malir', '/static/images/furniture/lights.jpeg'
     UNION ALL SELECT 3, 'Toyota Revo GR 2026',
            'Adventure-ready SUV with premium interior and practical comfort.',
            32000.00, 90000.00, 'Jinnah Avenue', '/static/images/cars/Revo_GR_2026.png'

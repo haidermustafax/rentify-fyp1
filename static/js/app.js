@@ -50,6 +50,7 @@ function renderListings(items) {
     const grid = document.getElementById("listings-grid");
     if (!grid) return;
     document.getElementById("catalog-count")?.replaceChildren(document.createTextNode(items.length));
+    document.getElementById("inventory-count")?.replaceChildren(document.createTextNode(items.length));
     grid.innerHTML = items.map((item) => `
         <article class="listing-card">
             <img src="${escapeHtml(resolveImage(item))}" alt="${escapeHtml(item.title)}" onerror="this.src='/static/images/default.jpg'">
@@ -62,9 +63,15 @@ function renderListings(items) {
             </div>
         </article>
     `).join("");
+    if (items.length === 0) {
+        grid.innerHTML = '<div class="listing-empty"><i class="bi bi-search"></i><h3>No listings found</h3><p>Try another search or category.</p></div>';
+    }
 }
 
 async function loadListings(categoryId = "", search = "") {
+    document.querySelectorAll(".category-chip").forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.category === String(categoryId));
+    });
     const params = new URLSearchParams();
     if (categoryId) params.set("category_id", categoryId);
     if (search) params.set("search", search);
@@ -77,6 +84,21 @@ async function loadListings(categoryId = "", search = "") {
 
 function handleSearch() {
     loadListings("", document.getElementById("search-input")?.value.trim() || "");
+}
+
+function returnToAuth() {
+    const isLoginVerification = Boolean(window.pendingLoginEmail);
+    const formPane = document.getElementById(isLoginVerification ? "login-pane" : "register-pane");
+    document.getElementById("otp-container")?.classList.add("d-none");
+    document.getElementById("authTabs")?.classList.remove("d-none");
+    formPane?.classList.remove("d-none");
+    document.getElementById(isLoginVerification ? "login-tab" : "register-tab")?.click();
+    document.getElementById("otp-code").value = "";
+    document.getElementById("auth-message")?.replaceChildren();
+    const title = document.querySelector("#otp-container h5");
+    if (title) title.textContent = "Verify your account";
+    delete window.pendingLoginEmail;
+    delete window.pendingEmail;
 }
 
 async function loadUser() {
@@ -108,6 +130,7 @@ async function handleLogin(event) {
             document.getElementById("login-pane")?.classList.add("d-none");
             document.getElementById("authTabs")?.classList.add("d-none");
             document.getElementById("otp-container")?.classList.remove("d-none");
+            document.getElementById("otp-code").value = "";
             const title = document.querySelector("#otp-container h5");
             if (title) title.textContent = "Complete two-step verification";
             showMessage(data.message);
@@ -133,7 +156,11 @@ async function handleRegister(event) {
         });
         window.pendingEmail = data.email || email;
         document.getElementById("register-pane")?.classList.add("d-none");
+        document.getElementById("authTabs")?.classList.add("d-none");
         document.getElementById("otp-container")?.classList.remove("d-none");
+        document.getElementById("otp-code").value = "";
+        const title = document.querySelector("#otp-container h5");
+        if (title) title.textContent = "Verify your account";
         showMessage(data.message);
     } catch (error) {
         showMessage(error.message, true);
