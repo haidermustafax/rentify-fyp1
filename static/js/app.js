@@ -68,13 +68,16 @@ function renderListings(items) {
     }
 }
 
-async function loadListings(categoryId = "", search = "") {
+async function loadListings(categoryId = "", search = null, location = null) {
     document.querySelectorAll(".category-chip").forEach((chip) => {
         chip.classList.toggle("active", chip.dataset.category === String(categoryId));
     });
+    const searchTerm = search ?? document.getElementById("search-input")?.value.trim() ?? "";
+    const locationTerm = location ?? document.getElementById("location-search")?.value.trim() ?? "";
     const params = new URLSearchParams();
     if (categoryId) params.set("category_id", categoryId);
-    if (search) params.set("search", search);
+    if (searchTerm) params.set("search", searchTerm);
+    if (locationTerm) params.set("location", locationTerm);
     try {
         renderListings(await apiRequest(`/listings?${params}`));
     } catch (error) {
@@ -83,7 +86,8 @@ async function loadListings(categoryId = "", search = "") {
 }
 
 function handleSearch() {
-    loadListings("", document.getElementById("search-input")?.value.trim() || "");
+    const categoryId = document.querySelector(".category-chip.active")?.dataset.category || "";
+    loadListings(categoryId);
 }
 
 function returnToAuth() {
@@ -99,6 +103,76 @@ function returnToAuth() {
     if (title) title.textContent = "Verify your account";
     delete window.pendingLoginEmail;
     delete window.pendingEmail;
+}
+
+function showForgotPassword() {
+    document.getElementById("authTabs")?.classList.add("d-none");
+    document.querySelectorAll("#authTabs ~ .tab-content .tab-pane").forEach((pane) => {
+        pane.classList.remove("active", "show");
+    });
+    document.getElementById("otp-container")?.classList.add("d-none");
+    document.getElementById("reset-container")?.classList.add("d-none");
+    document.getElementById("forgot-container")?.classList.remove("d-none");
+    document.getElementById("forgot-email").value =
+        document.getElementById("login-email").value;
+    document.getElementById("auth-message")?.replaceChildren();
+    delete window.pendingResetEmail;
+}
+
+function returnToLogin() {
+    document.getElementById("forgot-container")?.classList.add("d-none");
+    document.getElementById("authTabs")?.classList.remove("d-none");
+    document.getElementById("login-tab")?.click();
+    document.getElementById("auth-message")?.replaceChildren();
+    delete window.pendingResetEmail;
+}
+
+function returnToForgotPassword() {
+    document.getElementById("reset-container")?.classList.add("d-none");
+    document.getElementById("forgot-container")?.classList.remove("d-none");
+    document.getElementById("auth-message")?.replaceChildren();
+}
+
+async function handleForgotPassword(event) {
+    event.preventDefault();
+    const email = document.getElementById("forgot-email").value;
+    try {
+        const data = await apiRequest("/auth/forgot-password", {
+            method: "POST",
+            body: JSON.stringify({ email })
+        });
+        window.pendingResetEmail = email;
+        document.getElementById("forgot-container")?.classList.add("d-none");
+        document.getElementById("reset-container")?.classList.remove("d-none");
+        document.getElementById("reset-otp-code").value = "";
+        document.getElementById("reset-new-password").value = "";
+        showMessage(data.message);
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+}
+
+async function handleResetPassword(event) {
+    event.preventDefault();
+    try {
+        const data = await apiRequest("/auth/reset-password", {
+            method: "POST",
+            body: JSON.stringify({
+                email: window.pendingResetEmail,
+                otp_code: document.getElementById("reset-otp-code").value,
+                new_password: document.getElementById("reset-new-password").value
+            })
+        });
+        document.getElementById("reset-container")?.classList.add("d-none");
+        document.getElementById("authTabs")?.classList.remove("d-none");
+        document.getElementById("login-tab")?.click();
+        document.getElementById("login-email").value = window.pendingResetEmail;
+        document.getElementById("login-password").value = "";
+        delete window.pendingResetEmail;
+        showMessage(data.message);
+    } catch (error) {
+        showMessage(error.message, true);
+    }
 }
 
 async function loadUser() {
@@ -215,6 +289,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("form-login")?.addEventListener("submit", handleLogin);
     document.getElementById("form-register")?.addEventListener("submit", handleRegister);
     document.getElementById("form-otp")?.addEventListener("submit", handleOtp);
+    document.getElementById("form-forgot-password")?.addEventListener("submit", handleForgotPassword);
+    document.getElementById("form-reset-password")?.addEventListener("submit", handleResetPassword);
     if (document.getElementById("listings-grid")) loadListings();
     loadUser();
     loadItem();

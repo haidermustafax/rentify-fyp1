@@ -46,6 +46,9 @@
                         <label class="form-label fw-bold small text-muted">Password</label>
                         <input type="password" id="login-password" class="form-control" placeholder="••••••••" required>
                     </div>
+                    <div class="text-end mb-3">
+                        <button type="button" class="btn btn-link p-0 text-decoration-none" onclick="showForgotPassword()">Forgot password?</button>
+                    </div>
                     <button type="submit" class="btn btn-brand w-100 mb-3">Secure Sign In</button>
                 </form>
             </div>
@@ -78,12 +81,34 @@
                     <button type="button" class="btn btn-light w-100 fw-bold" onclick="returnToAuth()">Back</button>
                 </form>
             </div>
-            <p id="auth-message" class="small mt-3" aria-live="polite"></p>
         </div>
+        <div id="forgot-container" class="d-none">
+            <h5 class="fw-bold mb-2">Reset your password</h5>
+            <p class="text-muted small mb-4">Enter your account email and we’ll send a reset code if the verified account exists.</p>
+            <form id="form-forgot-password">
+                <label for="forgot-email" class="form-label fw-bold small text-muted">Email Address</label>
+                <input type="email" id="forgot-email" class="form-control mb-3" placeholder="name@company.com" required>
+                <button type="submit" class="btn btn-brand w-100 mb-2">Send reset code</button>
+                <button type="button" class="btn btn-light w-100 fw-bold" onclick="returnToLogin()">Back to sign in</button>
+            </form>
+        </div>
+        <div id="reset-container" class="d-none">
+            <h5 class="fw-bold mb-2">Choose a new password</h5>
+            <p class="text-muted small mb-4">Enter the six-digit code sent to your email and your new password.</p>
+            <form id="form-reset-password">
+                <label for="reset-otp-code" class="form-label fw-bold small text-muted">6-digit reset code</label>
+                <input type="text" id="reset-otp-code" class="form-control mb-3" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                <label for="reset-new-password" class="form-label fw-bold small text-muted">New password</label>
+                <input type="password" id="reset-new-password" class="form-control mb-3" placeholder="At least 8 characters" minlength="8" required>
+                <button type="submit" class="btn btn-brand w-100 mb-2">Update password</button>
+                <button type="button" class="btn btn-light w-100 fw-bold" onclick="returnToForgotPassword()">Back</button>
+            </form>
+        </div>
+        <p id="auth-message" class="small mt-3" aria-live="polite"></p>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/static/js/app.js?v=115"></script>
+<script src="/static/js/app.js?v=116"></script>
 </body>
 </html>

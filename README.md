@@ -8,6 +8,7 @@ This copy intentionally contains only the FYP-I scope:
 - MySQL database schema and seed data
 - User registration, email verification, login, and JWT authentication
 - Email-based two-step verification after password login
+- Email OTP password reset and location-based listing search
 - Home/furniture, electronics, and car rental listing categories
 - Listing details, category filtering, text search, and a responsive frontend
 - FastAPI REST endpoints with Swagger/OpenAPI documentation
@@ -65,6 +66,16 @@ the displayed deposit amounts are sample data and are not market quotes.
    electronics, and car seed listings. It is safe to re-run for adding missing
    seed listings; it does not delete old event/stay data from an existing
    database.
+   For an existing database created before password reset support, run this
+   one-time migration only if `users.otp_purpose` is not already present:
+
+   ```sql
+   ALTER TABLE users ADD COLUMN otp_purpose VARCHAR(32) NULL;
+   UPDATE users
+   SET otp_purpose = IF(is_verified, 'login', 'signup')
+   WHERE otp_code IS NOT NULL AND otp_purpose IS NULL;
+   ```
+
 6. Start the server:
 
    ```bash

@@ -178,6 +178,7 @@ button, input { font: inherit; }
     border-radius: 14px;
     padding: 0 1rem;
     flex: 1;
+    min-width: 0;
 }
 
 .search-shell input::placeholder { color: rgba(255,255,255,0.56); }

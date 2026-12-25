@@ -40,9 +40,19 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
 class OTPVerifyRequest(BaseModel):
     email: EmailStr
     otp_code: str
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+    otp_code: str
+    new_password: str
 
 
 def otp_is_expired(value) -> bool:
@@ -93,8 +103,8 @@ def register(req: RegisterRequest):
             expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
             cursor.execute(
                 """INSERT INTO users
-                   (full_name, email, password_hash, is_verified, otp_code, otp_expires_at)
-                   VALUES (%s, %s, %s, FALSE, %s, %s)""",
+                   (full_name, email, password_hash, is_verified, otp_code, otp_expires_at, otp_purpose)
+                   VALUES (%s, %s, %s, FALSE, %s, %s, 'signup')""",
                 (req.full_name.strip(), req.email, get_password_hash(req.password), otp_code, expires_at),
             )
             send_otp_email(req.email, otp_code, "Sign-Up Verification")
@@ -109,17 +119,21 @@ def verify_signup_otp(req: OTPVerifyRequest):
     try:
         with db.cursor() as cursor:
             cursor.execute(
-                "SELECT id, otp_code, otp_expires_at FROM users WHERE email = %s",
+                "SELECT id, otp_code, otp_expires_at, otp_purpose FROM users WHERE email = %s",
                 (req.email,),
             )
             user = cursor.fetchone()
             if not user:
                 raise HTTPException(status_code=400, detail="User not found.")
-            if user["otp_code"] != req.otp_code or otp_is_expired(user["otp_expires_at"]):
+            if (
+                user["otp_purpose"] != "signup"
+                or user["otp_code"] != req.otp_code
+                or otp_is_expired(user["otp_expires_at"])
+            ):
                 raise HTTPException(status_code=400, detail="Invalid or expired OTP code.")
             cursor.execute(
                 """UPDATE users
-                   SET is_verified = TRUE, otp_code = NULL, otp_expires_at = NULL
+                   SET is_verified = TRUE, otp_code = NULL, otp_expires_at = NULL, otp_purpose = NULL
                    WHERE id = %s""",
                 (user["id"],),
             )
@@ -150,7 +164,9 @@ def login(req: LoginRequest):
             otp_code = generate_otp()
             expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
             cursor.execute(
-                "UPDATE users SET otp_code = %s, otp_expires_at = %s WHERE email = %s",
+                """UPDATE users
+                   SET otp_code = %s, otp_expires_at = %s, otp_purpose = 'login'
+                   WHERE email = %s""",
                 (otp_code, expires_at, user["email"]),
             )
             send_otp_email(user["email"], otp_code, "Login Verification")
@@ -170,16 +186,23 @@ def verify_login_otp(req: OTPVerifyRequest):
     try:
         with db.cursor() as cursor:
             cursor.execute(
-                "SELECT otp_code, otp_expires_at, is_verified FROM users WHERE email = %s",
+                """SELECT otp_code, otp_expires_at, otp_purpose, is_verified
+                   FROM users WHERE email = %s""",
                 (req.email,),
             )
             user = cursor.fetchone()
             if not user or not user["is_verified"]:
                 raise HTTPException(status_code=400, detail="User account is not verified.")
-            if user["otp_code"] != req.otp_code or otp_is_expired(user["otp_expires_at"]):
+            if (
+                user["otp_purpose"] != "login"
+                or user["otp_code"] != req.otp_code
+                or otp_is_expired(user["otp_expires_at"])
+            ):
                 raise HTTPException(status_code=400, detail="Invalid or expired login verification code.")
             cursor.execute(
-                "UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE email = %s",
+                """UPDATE users
+                   SET otp_code = NULL, otp_expires_at = NULL, otp_purpose = NULL
+                   WHERE email = %s""",
                 (req.email,),
             )
         db.commit()
@@ -192,13 +215,79 @@ def verify_login_otp(req: OTPVerifyRequest):
         db.close()
 
 
+@app.post("/api/auth/forgot-password")
+def forgot_password(req: EmailRequest):
+    db = get_db_connection()
+    try:
+        with db.cursor() as cursor:
+            cursor.execute(
+                "SELECT email FROM users WHERE email = %s AND is_verified = TRUE",
+                (req.email,),
+            )
+            user = cursor.fetchone()
+            if user:
+                otp_code = generate_otp()
+                expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+                cursor.execute(
+                    """UPDATE users
+                       SET otp_code = %s, otp_expires_at = %s, otp_purpose = 'password_reset'
+                       WHERE email = %s""",
+                    (otp_code, expires_at, user["email"]),
+                )
+                send_otp_email(user["email"], otp_code, "Password Reset")
+        db.commit()
+        return {
+            "message": "If a verified account exists for that email, a password reset code was sent."
+        }
+    finally:
+        db.close()
+
+
+@app.post("/api/auth/reset-password")
+def reset_password(req: PasswordResetRequest):
+    if len(req.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
+
+    db = get_db_connection()
+    try:
+        with db.cursor() as cursor:
+            cursor.execute(
+                """SELECT otp_code, otp_expires_at, otp_purpose, is_verified
+                   FROM users WHERE email = %s""",
+                (req.email,),
+            )
+            user = cursor.fetchone()
+            if (
+                not user
+                or not user["is_verified"]
+                or user["otp_purpose"] != "password_reset"
+                or user["otp_code"] != req.otp_code
+                or otp_is_expired(user["otp_expires_at"])
+            ):
+                raise HTTPException(status_code=400, detail="Invalid or expired password reset code.")
+            cursor.execute(
+                """UPDATE users
+                   SET password_hash = %s, otp_code = NULL, otp_expires_at = NULL, otp_purpose = NULL
+                   WHERE email = %s""",
+                (get_password_hash(req.new_password), req.email),
+            )
+        db.commit()
+        return {"message": "Password updated. Sign in with your new password."}
+    finally:
+        db.close()
+
+
 @app.get("/api/auth/me")
 def get_me(current_user: dict = Depends(get_current_user)):
     return current_user
 
 
 @app.get("/api/listings")
-def get_listings(category_id: Optional[int] = None, search: Optional[str] = None):
+def get_listings(
+    category_id: Optional[int] = None,
+    search: Optional[str] = None,
+    location: Optional[str] = None,
+):
     db = get_db_connection()
     try:
         query = """
@@ -216,6 +305,9 @@ def get_listings(category_id: Optional[int] = None, search: Optional[str] = None
             query += " AND (l.title LIKE %s OR l.description LIKE %s OR l.location LIKE %s)"
             term = f"%{search}%"
             params.extend([term, term, term])
+        if location and location.strip():
+            query += " AND l.location LIKE %s"
+            params.append(f"%{location.strip()}%")
         query += " ORDER BY l.id DESC"
         with db.cursor() as cursor:
             cursor.execute(query, tuple(params))

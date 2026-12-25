@@ -13,10 +13,14 @@ def test_home_page_loads():
     response = client.get("/")
     assert response.status_code == 200
     assert "Rentify" in response.text
+    assert 'id="location-search"' in response.text
 
 
 def test_login_page_loads():
-    assert client.get("/login").status_code == 200
+    response = client.get("/login")
+    assert response.status_code == 200
+    assert "Forgot password?" in response.text
+    assert 'id="form-reset-password"' in response.text
 
 
 def test_fyp1_listing_catalog_is_available():
@@ -47,6 +51,14 @@ def test_listing_search_and_category_filter():
     search = client.get("/api/listings", params={"search": "PS5"})
     assert search.status_code == 200
     assert any("PS5" in item["title"] for item in search.json())
+
+    location = client.get(
+        "/api/listings",
+        params={"category_id": 3, "location": "clifton"},
+    )
+    assert location.status_code == 200
+    assert location.json()
+    assert all("clifton" in item["location"].lower() for item in location.json())
 
 
 def test_listing_detail_is_public():
@@ -105,6 +117,84 @@ def test_signup_and_mandatory_login_two_step_flow(monkeypatch):
         )
         assert current_user.status_code == 200
         assert current_user.json()["email"] == email
+    finally:
+        connection = db.get_db_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("DELETE FROM users WHERE email = %s", (email,))
+            connection.commit()
+        finally:
+            connection.close()
+
+
+def test_password_reset_uses_expiring_purpose_specific_otp(monkeypatch):
+    sent_codes = []
+    monkeypatch.setattr(
+        main,
+        "send_otp_email",
+        lambda email, otp_code, purpose: sent_codes.append((email, otp_code, purpose)),
+    )
+    email = f"rentify-reset-{uuid4().hex}@example.com"
+    old_password = "old-password-123"
+    new_password = "new-password-456"
+
+    try:
+        registration = client.post(
+            "/api/auth/register",
+            json={
+                "full_name": "Password Reset Test",
+                "email": email,
+                "password": old_password,
+            },
+        )
+        assert registration.status_code == 200
+        signup_code = sent_codes[-1][1]
+        assert sent_codes[-1][2] == "Sign-Up Verification"
+        assert client.post(
+            "/api/auth/verify-signup-otp",
+            json={"email": email, "otp_code": signup_code},
+        ).status_code == 200
+
+        unknown_email_response = client.post(
+            "/api/auth/forgot-password",
+            json={"email": f"missing-{uuid4().hex}@example.com"},
+        )
+        reset_request = client.post(
+            "/api/auth/forgot-password",
+            json={"email": email},
+        )
+        assert unknown_email_response.status_code == reset_request.status_code == 200
+        assert unknown_email_response.json() == reset_request.json()
+        assert sent_codes[-1][2] == "Password Reset"
+        reset_code = sent_codes[-1][1]
+
+        wrong_purpose = client.post(
+            "/api/auth/verify-login-otp",
+            json={"email": email, "otp_code": reset_code},
+        )
+        assert wrong_purpose.status_code == 400
+
+        reset = client.post(
+            "/api/auth/reset-password",
+            json={
+                "email": email,
+                "otp_code": reset_code,
+                "new_password": new_password,
+            },
+        )
+        assert reset.status_code == 200
+
+        old_login = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": old_password},
+        )
+        assert old_login.status_code == 400
+        new_login = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": new_password},
+        )
+        assert new_login.status_code == 200
+        assert new_login.json()["requires_2fa"] is True
     finally:
         connection = db.get_db_connection()
         try:
